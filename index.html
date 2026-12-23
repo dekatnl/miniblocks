@@ -36,23 +36,10 @@ select{appearance:none;text-align:center;text-align-last:center;color:#392637;--
 label{display:flex;align-items:center;justify-content:space-between;height:12cqw}
 input{width:7cqw;height:7cqw;accent-color:#ea568a}
 li{font-variant-numeric:tabular-nums;line-height:1.65;text-align:left}li span{float:right}
-
-#panel.home{top:48%;padding:4cqw;background:radial-gradient(at top,#296479,#10263b 75%)}
-.home h1{font-size:13cqw;margin-bottom:3cqw}
-.deck{display:grid;grid-template-columns:1fr 1fr;gap:3cqw}
-#panel .deck button{margin:0;height:19cqw;--key:#314c68;font-size:4cqw;border:1px solid #fff5;box-shadow:inset 0 1px #fffa,0 1cqw #071929}
-#panel .deck .chosen{--key:var(--pink);outline:.7cqw solid #ffdf71}
-.deck svg{display:block;margin:auto;width:15cqw;height:10cqw;filter:drop-shadow(0 2px 1px #001a)}
-.home p{font-size:3.65cqw;min-height:11cqw;margin:3cqw 0 0}
-.home small{display:block;font-size:3.25cqw;line-height:1.55;margin-top:2cqw;color:#bde8eb}
-b{display:grid;place-items:center;font-size:5cqw;color:white;text-shadow:0 1px 3px #201330}
-#next b{font-size:2.6cqw}
-#notice{position:absolute;top:39%;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none;background:#102239ed;padding:2cqw 4cqw;border-radius:4cqw;color:#ffdf71;opacity:0;font-size:5cqw}
-footer{color:#102f3a}footer div{background:#fff9;border-radius:3cqw;padding:1cqw 2cqw}
 </style>
 <main><article><header><button aria-label="Top 10" id="star">★</button><div id="score"></div><div id="next"></div></header>
 <section><aside style="left:0"></aside><div id="board"></div><aside style="right:0"></aside></section>
-<div id="notice"></div><nav hidden></nav><footer><button id="settings" aria-label="Instellingen">⚙︎</button><div id="info"></div><button id="pause" aria-label="Pauze">Ⅱ</button></footer></article><div id="panel"></div></main>
+<nav hidden></nav><footer><button id="settings" aria-label="Instellingen">⚙︎</button><div id="info"></div><button id="pause" aria-label="Pauze">Ⅱ</button></footer></article><div id="panel"></div></main>
 <script>
 const $=s=>document.querySelector(s), panel=$('#panel'),board=$('#board'),nav=$('nav')
 document.querySelectorAll('aside').forEach(e=>e.innerHTML='<i></i>'.repeat(8))
@@ -64,15 +51,7 @@ const themes=[
 function read(k,d){try{return JSON.parse(localStorage.getItem('popdrop1'+k))??d}catch{return d}}
 function save(k,v){try{localStorage.setItem('popdrop1'+k,JSON.stringify(v))}catch{}}
 let opt=read('prefs',{theme:0,keys:false,ghost:true,sound:true,mode:0}),colors
-const modes=['Endless','Zen','Sprint','Arcade','Kleuren','Graven'],desc=['Het tempo stijgt na elke vijf rijen. Hoe lang houd je het vol?','Geen zwaartekracht. Plaats elk blok zelf met een veeg omhoog.','Verzamel zoveel mogelijk punten in 90 seconden.','Elk vijfde blok geeft een bonus!<br>✹ wist 5×5 · ↔ wist één rij · ★ +300','Verbind minstens zes vakjes van één kleur via de zijkanten. Maak kettingreacties!','Wis de zes stenen rijen met zo min mogelijk blokken voor een hogere bonus.']
-let serial,placed,groups
-function notice(msg){let el=$('#notice');el.textContent=msg;el.animate([{opacity:1,top:'44%'},{opacity:1,offset:.65},{opacity:0,top:'32%'}],1050)}
-function menu(){
- return '<h1>Popdrop</h1><div class="deck">'+modes.map((m,i)=>{
- let art=['111/010','022/022','033/330','040/444/040','123/234','555/505'][i].split('/').map((r,y)=>[...r].map((v,x)=>+v?'<rect x="'+x*10+'" y="'+y*10+'" width="9" height="9" rx="2" fill="#'+colors[v-1]+'" stroke="#fff9"/>':'').join('')).join('')
- return '<button class="'+(opt.mode===i?'chosen':'')+'" onclick="pref(\'mode\','+i+');back()"><svg viewBox="0 0 30 '+(i===3?30:20)+'">'+art+'</svg>'+m+'</button>'
- }).join('')+'</div><p>'+desc[opt.mode]+'</p>'+btn('Speel '+modes[opt.mode],'start()')+'<small>Tik om te draaien · Sleep opzij<br>Sleep omlaag en houd vast voor snelheid<br>Veeg omhoog om direct te plaatsen</small>'
-}
+const modes=['Endless','Zen','Sprint','Popdrop Blast'],desc=['Het tempo stijgt elke vijf rijen.','Geen zwaartekracht. Neem je tijd.','Scoor zoveel mogelijk in 90 seconden.','Vul rijen en kolommen. Scoor extra met opeenvolgende combinaties.']
 const shapes=['111/010','11/11','1111','100/111','001/111','110/011','011/110','11/10','11','010/111/010']
 const empty=()=>Array(9).fill(0)
 let grid,p,next,score,lines,mode,active=false,screen='',time,fall,lock,bag,touch,audio,last=0
@@ -80,22 +59,80 @@ function theme(){
  let [,mint,pink,sea,palette]=themes[opt.theme]
  colors=palette.split(' ')
  for(let [k,v] of Object.entries({mint,pink,sea}))$('main').style.setProperty('--'+k,v)
- nav.hidden=!opt.keys
+ nav.hidden=!opt.keys||mode===3
 }
 function piece(n){let a=shapes[n].split('/').map(r=>[...r].map(Number));return {a,x:Math.floor((9-a[0].length)/2),y:0,c:n%7+1}}
-function pick(){
- serial++
- if(mode===4){let q=piece([7,8,2,6,0][Math.floor(Math.random()*5)]);q.c=1+Math.floor(Math.random()*4);return q}
- if(mode===3&&serial%5===0)return {a:[[1]],x:4,y:0,c:9+(serial/5-1)%3}
- if(!bag.length)bag=shapes.map((_,i)=>i)
- return piece(bag.splice(Math.floor(Math.random()*bag.length),1)[0])
-}
+function pick(){if(!bag.length)bag=shapes.map((_,i)=>i);return piece(bag.splice(Math.floor(Math.random()*bag.length),1)[0])}
 function cells(q,fn){return q.a.some((r,y)=>r.some((v,x)=>v&&fn(q.x+x,q.y+y)))}
 function fits(q){return !cells(q,(x,y)=>grid[y]?.[x]!==0)}
 function bottom(){let q={...p};while(fits({...q,y:q.y+1}))q.y++;return q}
-function tile(x,y,c,size=9,g=false){return '<b class="'+(g?'ghost':'')+'" style="left:'+x*size+'cqw;top:'+y*size+'cqw;width:'+size+'cqw;height:'+size+'cqw;--tile:#'+(c===8?'788496':colors[({9:1,10:3,11:2}[c]||c)-1])+'">'+(g?'':({8:'◆',9:'✹',10:'↔',11:'★'}[c]||''))+'</b>'}
-function stats(){$('#info').textContent=active?modes[mode]+'  ·  '+(mode===4?groups+' groepen':mode===5?grid.filter(r=>r.includes(8)).length+' lagen':lines+' rijen')+(mode===2?'  ·  '+Math.ceil(time/1000)+' s':mode===0?'  ·  Lv '+(1+Math.floor(lines/5)):''):'POPDROP   ✦   ARCADE'}
+function tile(x,y,c,size=9,g=false){return '<b class="'+(g?'ghost':'')+'" style="left:'+x*size+'cqw;top:'+y*size+'cqw;width:'+size+'cqw;height:'+size+'cqw;--tile:#'+colors[c-1]+'"></b>'}
+function stats(){$('#info').textContent=active?modes[mode]+'  ·  '+lines+(mode===3?' lijnen':' rijen')+(mode===2?'  ·  '+Math.ceil(time/1000)+' s':mode===0?'  ·  Lv '+(1+Math.floor(lines/5)):''):'POPDROP   ✦   ARCADE'}
+let rack=[],combo=0
+function deal(){
+ rack=Array.from({length:3},()=>{
+ let q=pick()
+ for(let n=Math.floor(Math.random()*4);n--;)
+ q.a=q.a[0].map((_,i)=>q.a.map(r=>r[i]).reverse())
+ return q
+ })
+}
+function playable(q){
+ return q&&grid.some((r,y)=>r.some((_,x)=>fits({...q,x,y})))
+}
+function renderBlast(){
+ let html='<div style="position:absolute;inset:81cqw 0 0;background:#112235">'+
+ '<div style="text-align:center;margin:6cqw auto;color:ivory;font-size:4cqw">Sleep een vorm naar het bord</div></div>'
+ grid.forEach((r,y)=>r.forEach((v,x)=>{if(v)html+=tile(x,y,v)}))
+ rack.forEach((q,i)=>{
+ let mid=13.5+27*i
+ html+='<div style="position:absolute;left:'+(mid-12.5)+'cqw;top:99cqw;width:25cqw;height:29cqw;background:#ffffff0f;border:1px solid #fff3;border-radius:4cqw"></div>'
+ if(!q||touch?.slot===i)return
+ html+='<div style="opacity:'+(playable(q)?1:.28)+'">'
+ cells({...q,x:mid/5.5-q.a[0].length/2,y:113.5/5.5-q.a.length/2},(x,y)=>{html+=tile(x,y,q.c,5.5)})
+ html+='</div>'
+ })
+ if(touch){
+ let q=touch.q,ok=fits(q)
+ html+='<div style="opacity:'+(ok?.85:.45)+'">'
+ cells(q,(x,y)=>{html+=tile(x,y,ok?q.c:1,9,!ok)})
+ html+='</div>'
+ }
+ board.innerHTML=html
+ $('#next').textContent='×'+Math.max(1,combo)
+ $('#score').textContent=String(score).padStart(6,'0')
+ stats()
+}
+function coords(e){
+ let r=board.getBoundingClientRect()
+ return [(e.clientX-r.left)*9/r.width,(e.clientY-r.top)*9/r.width]
+}
+function drag(e){
+ let [x,y]=coords(e),q=touch.q,w=q.a[0].length,h=q.a.length
+ q.x=Math.max(0,Math.min(9-w,Math.round(x-w/2)))
+ q.y=Math.max(0,Math.round(y-h-(e.pointerType==='mouse'?-h/2:.65)))
+ touch.inside=x>=0&&x<=9&&y>=0&&y<11
+ renderBlast()
+}
+function drop(){
+ let {slot,q,inside}=touch
+ touch=null
+ if(!inside||!fits(q))return draw()
+ rack[slot]=null
+ cells(q,(x,y)=>{grid[y][x]=q.c;score++})
+ let rows=grid.map(r=>r.every(Boolean)),cols=grid[0].map((_,x)=>grid.every(r=>r[x]))
+ let n=rows.concat(cols).filter(Boolean).length
+ grid.forEach((r,y)=>r.forEach((_,x)=>{if(rows[y]||cols[x])r[x]=0}))
+ combo=n?combo+1:0;lines+=n;score+=50*n*n*combo
+ beep(n?880:320)
+ if(n)board.animate([{filter:'brightness(1.7)'},{filter:'none'}],240)
+ if(!rack.some(Boolean))deal()
+ draw()
+ if(!rack.some(playable))finish('Veld vol')
+}
+
 function draw(){
+ if(mode===3)return renderBlast()
  let html='',preview=''
  grid.forEach((r,y)=>r.forEach((v,x)=>{if(v)html+=tile(x,y,v)}))
  if(active&&opt.ghost)cells(bottom(),(x,y)=>{html+=tile(x,y,p.c,9,true)})
@@ -107,53 +144,21 @@ function beep(hz){if(!opt.sound||!audio)return
  let o=audio.createOscillator(),v=audio.createGain();o.frequency.value=hz;o.connect(v);v.connect(audio.destination);v.gain.value=.065;v.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.14);o.start();o.stop(audio.currentTime+.15)}
 function start(){
  try{audio??=new AudioContext();audio.resume()}catch{}
- grid=Array.from({length:15},empty);mode=opt.mode;serial=placed=groups=0
- if(mode===5)for(let y=9;y<15;y++){grid[y].fill(8);grid[y].fill(0,(y*5)%8,(y*5)%8+2)}
- score=lines=fall=lock=0;time=90000;bag=[];p=pick();next=pick();active=true;show('');draw()
-}
-function cascade(){
- let chain=0,total=0
- while(true){
- for(let x=0;x<9;x++){let col=grid.map(r=>r[x]).filter(Boolean);for(let y=14;y>=0;y--)grid[y][x]=col.pop()||0}
- let seen=new Set(),hits=[]
- for(let i=0;i<135;i++){
- let color=grid[Math.floor(i/9)][i%9]
- if(!color||seen.has(i))continue
- let group=[i];seen.add(i)
- for(let j of group)for(let k of [j-9,j+9,j-1,j+1]){
- if(Math.abs(k%9-j%9)>1||seen.has(k)||grid[Math.floor(k/9)]?.[k%9]!==color)continue
- seen.add(k);group.push(k)
- }
- if(group.length>=6){hits.push(...group);groups++}
- }
- if(!hits.length)break
- chain++;total+=hits.length*20*chain
- hits.forEach(j=>grid[Math.floor(j/9)][j%9]=0)
- }
- if(total){score+=total;notice((chain>1?'Ketting ×'+chain:'Kleur!')+'  +'+total);beep(980);board.animate([{filter:'brightness(1.7)'},{filter:'none'}],280)}
+ grid=Array.from({length:15},empty);mode=opt.mode;theme();score=lines=fall=lock=0;time=90000;bag=[];p=pick();next=pick();active=true;if(mode===3){grid=grid.slice(0,9);combo=0;deal()}show('');draw()
 }
 function place(){
- placed++
  touch=null;cells(p,(x,y)=>{grid[y][x]=p.c})
- if(p.c===9){
- let count=0
- for(let r of grid.slice(Math.max(0,p.y-2),p.y+3))for(let x=Math.max(0,p.x-2);x<=Math.min(8,p.x+2);x++)if(r[x]){r[x]=0;count++}
- score+=count*15;notice('Boom!  +'+count*15)
- }else if(p.c===10){grid[p.y].fill(3);notice('Rij gewist!')}
- else if(p.c===11){score+=300;grid[p.y][p.x]=2;notice('Ster  +300')}
- if(mode===4)cascade()
- if(mode!==4)grid=grid.filter(r=>r.includes(0));let n=15-grid.length
+ grid=grid.filter(r=>r.includes(0));let n=15-grid.length
  while(grid.length<15)grid.unshift(empty())
  score+=5+[0,100,300,600,1000][n]*(mode===0?1+Math.floor(lines/5):1);lines+=n
  beep(n?880:240)
  if(n)board.animate([{filter:'brightness(1.9)'},{filter:'none'}],220)
- if(mode===5&&!grid.some(r=>r.includes(8))){score+=Math.max(0,3000-placed*30);draw();return finish('Uitgegraven!')}
  p=next;next=pick();fall=lock=0
  if(!fits(p))return finish('Veld vol')
  draw()
 }
 function act(k){
- if(!active||screen)return
+ if(mode===3||!active||screen)return
  if(k===3){let q=bottom();score+=2*(q.y-p.y);p=q;place();return}
  if(k===2){
  let a=p.a[0].map((_,i)=>p.a.map(r=>r[i]).reverse())
@@ -166,19 +171,19 @@ function tick(t){
  let dt=Math.min(250,t-last);last=t
  if(active&&!screen){
  if(mode===2){time-=dt;stats();if(time<=0)finish('Tijd om')}
- let speed=touch?.speed||0;if(active&&(mode!==1||speed)){
+ if(active&&mode!==1&&mode!==3){
  if(fits({...p,y:p.y+1})){lock=0;fall+=dt
- if(fall>=(speed|| (mode===2?640:Math.max(145,940*Math.pow(.82,Math.floor(lines/5)))))){if(speed)score++;p.y++;fall=0;draw()}}
- else if(mode!==1&&(lock+=dt)>480)place()
+ if(fall>=(mode===2?640:Math.max(145,940*Math.pow(.82,Math.floor(lines/5))))){p.y++;fall=0;draw()}}
+ else if((lock+=dt)>480)place()
  }}
  requestAnimationFrame(tick)
 }
 let result='',rankMode=0
 function finish(reason){
  active=false;beep(135)
- let list=read(mode,[]),entry={score,lines,groups,date:new Date().toLocaleDateString('nl-NL',{day:'numeric',month:'short'})}
+ let list=read(mode,[]),entry={score,lines,date:new Date().toLocaleDateString('nl-NL',{day:'numeric',month:'short'})}
  list.push(entry);list.sort((a,b)=>b.score-a.score);save(mode,list.slice(0,10))
- result='<h1>'+reason+'</h1>'+modes[mode]+' · '+score+' punten · '+(mode===4?groups+' groepen':lines+' rijen')+'<p>'+(list.indexOf(entry)<10?'Plaats '+(list.indexOf(entry)+1)+' in je top 10':'Goed gespeeld')+'</p>'
+ result='<h1>'+reason+'</h1>'+modes[mode]+' · '+score+' punten · '+lines+(mode===3?' lijnen':' rijen')+'<p>'+(list.indexOf(entry)<10?'Plaats '+(list.indexOf(entry)+1)+' in je top 10':'Goed gespeeld')+'</p>'
  show('end')
 }
 const btn=(s,f)=>'<button onclick="'+f+'">'+s+'</button>'
@@ -188,20 +193,20 @@ function back(){show(active?'pause':'home')}
 function icon(path){return '<svg style="width:7cqw;height:7cqw;vertical-align:middle;filter:drop-shadow(0 2px 1px #62253280)" viewBox="0 0 24 24" fill="currentColor"><path d="'+path+'"/></svg>'}
 const right='M5 3Q5 1 7 2L21 11Q22 12 21 13L7 22Q5 23 5 21Z'
 function show(s){
- touch=null;screen=s;last=performance.now();panel.hidden=!s
+ touch=null;if(mode===3&&active)draw();screen=s;last=performance.now();panel.hidden=!s
  $('#pause').innerHTML=icon(active&&!s?'M5 3H10V21H5ZM14 3H19V21H14Z':right)
  let html=''
- panel.className=s==='home'?'home':''
- if(s==='home')html=menu()
+ if(s==='home')html='<h1>Popdrop</h1>'+select(modes,opt.mode,"pref('mode',+this.value);back()")+'<p>'+desc[opt.mode]+'</p>'+btn('Spelen','start()')+(opt.mode===3?'<p>Sleep de drie vormen naar het bord. Daarna krijg je drie nieuwe.</p>':'<p>Tik om te draaien<br>Sleep opzij om te schuiven<br>Veeg omlaag om direct te plaatsen</p>')
  if(s==='pause')html='<h1>Pauze</h1>'+btn('Verder spelen',"show('')")+btn('Instellingen',"show('prefs')")+btn('Spel afronden',"finish('Eindscore')")
  if(s==='prefs')html='<h1 style="font-size:8cqw">Instellingen</h1>'+select(themes.map(r=>r[0]),opt.theme,"pref('theme',+this.value)")+Object.entries({keys:'Speelknoppen',ghost:'Landingsschaduw',sound:'Geluid'}).map(([k,v])=>'<label>'+v+'<input type="checkbox" '+(opt[k]?'checked':'')+' onchange="pref(\''+k+'\',this.checked)"></label>').join('')+btn('Klaar','back()')
  if(s==='end')html=result+btn('Opnieuw spelen','start()')+btn('Top 10','ranking()')+btn('Hoofdmenu','home()')
  if(s==='rank'){let list=read(rankMode,[])
- html='<h1>Top 10</h1>'+select(modes,rankMode,"rankMode=+this.value;show('rank')")+(list.length?'<ol>'+list.map(e=>'<li>'+e.date+' · '+(rankMode===4?e.groups+' groepen':e.lines+' rijen')+'<span>'+e.score+'</span></li>').join('')+'</ol>':'<p>Nog geen scores</p>')+btn('Terug','back()')}
+ html='<h1>Top 10</h1>'+select(modes,rankMode,"rankMode=+this.value;show('rank')")+(list.length?'<ol>'+list.map(e=>'<li>'+e.date+' · '+e.lines+(rankMode===3?' lijnen':' rijen')+'<span>'+e.score+'</span></li>').join('')+'</ol>':'<p>Nog geen scores</p>')+btn('Terug','back()')}
  panel.innerHTML=html
 }
 function ranking(){rankMode=active?mode:opt.mode;show('rank')}
 function home(){
+ mode=0;theme();
  grid=Array.from({length:15},empty)
  ;['300000001','322000011','311660444','266633455'].forEach((r,i)=>grid[i+11]=[...r].map(Number))
  p=piece(0);next=piece(1);score=0;draw();back()
@@ -213,30 +218,34 @@ let field=$('article')
 field.onpointerdown=e=>{
  if(!active||screen||!e.isPrimary||e.target.closest('button'))return
  field.setPointerCapture(e.pointerId)
+ if(mode===3){
+ let [x,y]=coords(e),slot=Math.floor(x/3)
+ if(y>=10.8&&y<=14.7&&rack[slot]){
+ touch={id:e.pointerId,slot,q:{...rack[slot]}}
+ drag(e)
+ }
+ return
+ }
  touch={x:e.clientX,y:e.clientY,id:e.pointerId,moved:false}
 }
 function move(e){
  let a=touch;if(!a||e.pointerId!==a.id)return
+ if(mode===3)return drag(e)
  let dx=e.clientX-a.x,dy=e.clientY-a.y,step=board.clientWidth/13
- if(dy<-step*2.35&&!a.movedDown&&Math.abs(dx)<-dy){act(3);return}
- if(dy>step*.65){
- if(!a.movedDown){fall=0;if(fits({...p,y:p.y+1})){p.y++;score++;draw()}}
- a.movedDown=a.moved=true
- a.speed=Math.max(38,205/(dy/step+.55))
- }else a.speed=0
+ if(dy>Math.max(13,step*.6)&&dy>Math.abs(dx)){act(3);touch=null;return}
  if(Math.abs(dx)>=step*.7){
  let count=Math.round(dx/step)
  for(let i=0;i<Math.abs(count);i++)act(dx>0?1:0)
- a.x+=count*step;a.moved=true
+ a.x+=count*step;a.y=e.clientY;a.moved=true
  }else if(Math.abs(dy)>10)a.moved=true
 }
 field.onpointermove=move
-field.onpointerup=e=>{move(e);if(touch?.id===e.pointerId){if(!touch.moved)act(2);touch=null}}
-field.onpointercancel=()=>touch=null
+field.onpointerup=e=>{move(e);if(touch?.id===e.pointerId){if(mode===3)return drop();if(!touch.moved)act(2);touch=null}}
+field.onpointercancel=()=>{touch=null;draw()}
 onkeydown=e=>{if(e.target.tagName==='SELECT')return
  if(e.key==='Escape'&&active)show(screen?'':'pause')
  let k=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' '].indexOf(e.key)
- if(k>=0&&active&&!screen){e.preventDefault();if(k===3){if(fits({...p,y:p.y+1})){p.y++;score++;fall=0;draw()}}else if(!e.repeat||k<2)act(Math.min(k,3))}}
+ if(k>=0&&active&&!screen){e.preventDefault();if(!e.repeat||k<2)act(Math.min(k,3))}}
 document.onvisibilitychange=()=>{if(document.hidden&&active&&!screen)show('pause')}
 nav.querySelectorAll('button').forEach((el,i)=>el.innerHTML=icon(['M19 3Q19 1 17 2L3 11Q2 12 3 13L17 22Q19 23 19 21Z',right,'M21 2V11H12L15.5 7.5A6 6 0 1 0 18 14H22A10 10 0 1 1 18.5 4.5Z','M10 2H14V14L19 9L22 12L12 22L2 12L5 9L10 14Z'][i]))
 $('#settings').innerHTML=icon('M10 1H14L15 4L18 5L21 5L23 9L20 12L23 15L21 19L17 19L15 20L14 23H10L9 20L6 19H3L1 15L4 12L1 9L3 5H7L9 4ZM12 8A4 4 0 1 0 12 16A4 4 0 1 0 12 8')
